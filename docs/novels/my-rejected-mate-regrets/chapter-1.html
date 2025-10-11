@@ -2668,6 +2668,44 @@
                 console.error('[AdsChecker] error when querying ad containers', e);
             }
 
+            // 在注入广告脚本之前安装轻量的 monkey-patch 监控（拦截 iframe/createElement/fetch/XHR）
+            (function installAdsInstrumentation(){
+                try {
+                    // 拦截 document.createElement 用于检测 iframe 的创建
+                    const origCreate = Document.prototype.createElement;
+                    Document.prototype.createElement = function(tagName, options){
+                        const el = origCreate.call(this, tagName, options);
+                        try {
+                            if (String(tagName).toLowerCase() === 'iframe') {
+                                console.warn('[AdsMonkeyPatch] createElement(iframe) called', el);
+                                try { throw new Error('stack'); } catch(e){ console.log(e.stack.split('\n').slice(1,6).join('\n')); }
+                            }
+                        } catch(e){}
+                        return el;
+                    };
+
+                    // 拦截 fetch
+                    if (window.fetch) {
+                        const origFetch = window.fetch.bind(window);
+                        window.fetch = function(input, init){
+                            try { console.warn('[AdsMonkeyPatch] fetch', input); } catch(e){}
+                            return origFetch(input, init);
+                        };
+                    }
+
+                    // 拦截 XHR open
+                    (function(){
+                        const _open = XMLHttpRequest.prototype.open;
+                        XMLHttpRequest.prototype.open = function(method, url){
+                            try { console.warn('[AdsMonkeyPatch] XHR open', method, url); } catch(e){}
+                            return _open.apply(this, arguments);
+                        };
+                    })();
+
+                    console.log('[AdsMonkeyPatch] instrumentation installed');
+                } catch(e){ console.error('[AdsMonkeyPatch] install failed', e); }
+            })();
+
             // 动态加载外部广告脚本，带 onload/onerror/timeout 监测
             var scriptUrl = 'https://cdn.premiumtag.net/tag/77027/97726d70-5a39-46e9-b94a-cb452100f711.js';
             var s = document.createElement('script');
