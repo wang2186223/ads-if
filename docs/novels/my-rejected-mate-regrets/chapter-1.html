@@ -2657,6 +2657,120 @@
         recordPageVisit();
     </script>
     
-    <script data-cfasync="false" async src="https://cdn.premiumtag.net/tag/77027/97726d70-5a39-46e9-b94a-cb452100f711.js"></script>
+    <script>
+        (function(){
+            // 检查页面上是否存在广告容器
+            try {
+                const adContainers = document.querySelectorAll('div[data-adunit]');
+                console.log('[AdsChecker] found ad containers:', adContainers.length);
+                adContainers.forEach((el, i) => console.log(`[AdsChecker] container ${i}:`, el.dataset));
+            } catch (e) {
+                console.error('[AdsChecker] error when querying ad containers', e);
+            }
+
+            // 动态加载外部广告脚本，带 onload/onerror/timeout 监测
+            var scriptUrl = 'https://cdn.premiumtag.net/tag/77027/97726d70-5a39-46e9-b94a-cb452100f711.js';
+            var s = document.createElement('script');
+            s.async = true;
+            s.setAttribute('data-cfasync', 'false');
+            s.src = scriptUrl;
+
+            var loaded = false;
+            var timeoutMs = 8000; // 8s 超时
+            var t = setTimeout(function(){
+                if (!loaded) {
+                    console.error('[AdsChecker] script load timeout after ' + timeoutMs + 'ms', scriptUrl);
+                }
+            }, timeoutMs);
+
+            s.onload = function(){
+                loaded = true;
+                clearTimeout(t);
+                console.log('[AdsChecker] premiumtag script loaded:', scriptUrl);
+                // 如果脚本需要立即渲染，可以触发一次自定义事件，方便调试
+                document.dispatchEvent(new CustomEvent('premiumtag-script-loaded', { detail: { src: scriptUrl } }));
+            };
+
+            s.onerror = function(ev){
+                loaded = false;
+                clearTimeout(t);
+                console.error('[AdsChecker] premiumtag script failed to load:', scriptUrl, ev);
+            };
+
+            // 将脚本插入到 body 末尾
+            (document.body || document.head || document.documentElement).appendChild(s);
+
+            // 附加额外诊断：全局错误、promise reject、以及 DOM 变化监测
+            window.addEventListener('error', function(e){
+                try { console.error('[AdsChecker][JS Error]', e.message, 'in', e.filename + ':' + e.lineno + ':' + e.colno, e.error); } catch(err) { console.error(err); }
+            });
+
+            window.addEventListener('unhandledrejection', function(e){
+                try { console.error('[AdsChecker][UnhandledRejection]', e.reason); } catch(err) { console.error(err); }
+            });
+
+            // 监控 data-adunit 容器内部是否被填充（iframe 或子节点）
+            function observeAdContainers(){
+                const containers = document.querySelectorAll('div[data-adunit]');
+                containers.forEach(container => {
+                    if (container.__ads_observing) return;
+                    container.__ads_observing = true;
+                    // 初次检查
+                    if (container.querySelector('iframe')) {
+                        console.log('[AdsChecker] container already has iframe:', container);
+                    }
+                    const mo = new MutationObserver(function(muts){
+                        muts.forEach(m => {
+                            if (m.addedNodes && m.addedNodes.length) {
+                                m.addedNodes.forEach(node => {
+                                    if (node.nodeType === 1) {
+                                        if (node.tagName === 'IFRAME') {
+                                            console.log('[AdsChecker] iframe added to ad container:', node, container);
+                                        } else if (node.querySelector && node.querySelector('iframe')) {
+                                            console.log('[AdsChecker] node added contains iframe:', node, container);
+                                        } else {
+                                            console.log('[AdsChecker] node added to ad container:', node.tagName, node);
+                                        }
+                                    }
+                                });
+                            }
+                        });
+                    });
+                    mo.observe(container, { childList: true, subtree: true });
+                });
+            }
+
+            // 观察整个文档，检测广告相关元素的插入（若脚本在后面插入容器）
+            var globalMo = new MutationObserver(function(muts){
+                muts.forEach(m => {
+                    if (m.addedNodes && m.addedNodes.length) {
+                        m.addedNodes.forEach(node => {
+                            try {
+                                if (node.nodeType === 1) {
+                                    if (node.matches && node.matches('div[data-adunit]')) {
+                                        console.log('[AdsChecker] data-adunit container inserted:', node);
+                                        observeAdContainers();
+                                    }
+                                    if (node.tagName === 'IFRAME') {
+                                        console.log('[AdsChecker] iframe added to document:', node);
+                                    }
+                                }
+                            } catch(e) { /* ignore */ }
+                        });
+                    }
+                });
+            });
+            globalMo.observe(document.documentElement || document.body, { childList: true, subtree: true });
+
+            // 当脚本加载完成，立即检查容器状态
+            document.addEventListener('premiumtag-script-loaded', function(){
+                console.log('[AdsChecker] premiumtag-script-loaded event received, checking containers...');
+                observeAdContainers();
+                // 额外延迟检查，以防脚本异步填充
+                setTimeout(observeAdContainers, 2000);
+                setTimeout(observeAdContainers, 5000);
+            });
+        })();
+    </script>
 </body>
 </html>

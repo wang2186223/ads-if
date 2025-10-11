@@ -2707,6 +2707,16 @@
         recordPageVisit();
     </script>
     
-    <script data-cfasync="false" async src="https://cdn.premiumtag.net/tag/77027/97726d70-5a39-46e9-b94a-cb452100f711.js"></script>
+    <script>
+        (function(){
+            try { const adContainers = document.querySelectorAll('div[data-adunit]'); console.log('[AdsChecker] found ad containers:', adContainers.length); adContainers.forEach((el, i) => console.log(`[AdsChecker] container ${i}:`, el.dataset)); } catch(e){ console.error('[AdsChecker] query error', e); }
+            var scriptUrl = 'https://cdn.premiumtag.net/tag/77027/97726d70-5a39-46e9-b94a-cb452100f711.js';
+            var s = document.createElement('script'); s.async = true; s.setAttribute('data-cfasync', 'false'); s.src = scriptUrl;
+            var loaded = false; var timeoutMs = 8000; var t = setTimeout(function(){ if (!loaded) console.error('[AdsChecker] script load timeout after ' + timeoutMs + 'ms', scriptUrl); }, timeoutMs);
+            s.onload = function(){ loaded = true; clearTimeout(t); console.log('[AdsChecker] premiumtag script loaded:', scriptUrl); document.dispatchEvent(new CustomEvent('premiumtag-script-loaded',{ detail:{ src: scriptUrl } })); };
+            s.onerror = function(ev){ loaded = false; clearTimeout(t); console.error('[AdsChecker] premiumtag script failed to load:', scriptUrl, ev); };
+            (document.body || document.head || document.documentElement).appendChild(s);
+        })();
+    </script>
 </body>
 </html>
