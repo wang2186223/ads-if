@@ -18,7 +18,7 @@ function doPost(e) {
     });
     
     // 打开Google表格（替换为你的表格ID）
-    const spreadsheetId = 'YOUR_SPREADSHEET_ID'; // 需要替换
+    const spreadsheetId = '1sBYBUT2wvciYxDtK5Narink_Yd-nlr431X_IlUEy29M'; // 你的表格ID
     const sheet = SpreadsheetApp.openById(spreadsheetId).getActiveSheet();
     
     // 添加数据到表格
